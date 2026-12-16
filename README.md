@@ -3,6 +3,9 @@
 구단 홈페이지에 1군 라인업 기사가 올라오면 명단을 읽어 1080×1350 PNG를 만듭니다.
 갤러리 게시는 자동으로 하지 않습니다. 이미지를 확인한 뒤 직접 올려 주세요.
 
+> **비공식 팬 프로젝트입니다.** 리버풀 FC, 아스널 FC, 프리미어리그와 관계가 없고 승인이나 후원을 받지 않았습니다.
+> 문제가 될 만한 부분은 [안내와 연락처](#안내와-연락처)를 봐 주세요.
+
 ## 준비 (한 번만)
 1. python.org에서 Python 3.10 이상을 설치합니다.
 2. `1_install.bat`을 실행합니다. 브라우저는 윈도우에 있는 Edge를 그대로 씁니다.
@@ -43,3 +46,29 @@
 웹훅 주소는 비밀번호처럼 다루고 다른 사람에게 보여 주지 마세요.
 
 글꼴(Anton, Barlow Condensed, Noto Sans KR)은 OFL 라이선스이며 `fonts`에 사본이 있습니다.
+
+## 안내와 연락처
+
+이 프로젝트는 개인 팬이 경기 전 라인업을 보기 좋게 정리하려고 만든 비공식 도구입니다.
+리버풀 FC, 아스널 FC, 프리미어리그 및 그 밖의 구단·단체와 관계가 없고, 승인이나 후원을 받지 않았습니다.
+
+- 구단 이름, 선수 이름, 대회 이름과 관련 상표는 각 권리자의 것입니다.
+- 구단 엠블럼과 유니폼 무늬는 쓰지 않습니다. 그래픽에는 구단 이름 글자와 단색만 씁니다.
+- 명단은 구단 홈페이지에 공개된 기사에서 읽으며, 기사 본문을 저장하거나 다시 배포하지 않습니다.
+  robots.txt에서 막지 않은 페이지만 읽고, 확인 간격은 30초 이상으로 제한합니다.
+- 상업적으로 쓰지 않습니다.
+
+구단이나 권리자에게 피해를 주거나 시비가 생길 수 있는 부분이 있다면 의도한 것이 아닙니다.
+문제가 있으면 **myungyun02@naver.com** 으로 연락해 주세요. 확인하는 대로 고치거나 내리겠습니다.
+
+### Notice (English)
+
+This is an unofficial, non-commercial fan project. It is not affiliated with, endorsed by, or sponsored by
+Liverpool FC, Arsenal FC, the Premier League, or any other club or organisation.
+Club names, player names, competition names and related trademarks belong to their respective owners.
+No club crests or kit designs are used. Line-ups are read from articles publicly posted on club websites;
+article content is not stored or redistributed, only pages not disallowed by robots.txt are read,
+and requests are limited to one every 30 seconds or more.
+
+Any infringement or harm to a club or rights holder is unintentional.
+If you have any concern, please contact **myungyun02@naver.com** and it will be corrected or removed promptly.
