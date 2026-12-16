@@ -170,3 +170,25 @@ def test_terms_block_chelsea_spurs(monkeypatch):
     assert L.watch(A()) is None  # 리버풀도 감시 끔(약관)
     xi, subs = L.parse_names("Chelsea: Martínez, James, Fofana, Colwill, Hato, Caicedo, Lavia, Palmer, Neto, Estêvão, João Pedro\nSubs: Penders, Gusto", "Chelsea")
     assert len(xi) == 11 and subs == ["Penders", "Gusto"]
+
+
+def test_ocr_match_and_split():
+    import ocr
+    # 글자 인식 결과 흉내: (줄, x, y, w, h, 글자). 한국어 인식기 오독(『=r, I=l)과 여러 단어 이름, 아래 띠의 교체 제목
+    xi = ["Mamardashvili", "Frimpong", "Gomez", "Van Dijk", "Tsimikas", "Mac Allister", "Nyoni", "Muñoz",
+          "McConneII", "Ngumoha", "Ba『cola"]
+    words, ln = [], 0
+    for i, name in enumerate(xi):
+        x = 100 + (i % 4) * 200
+        for j, part in enumerate(name.split()):
+            words.append((ln, x + j * 60, 200 + i * 60, 50, 30, part))
+        ln += 1
+    words += [(ln, 40, 1180, 40, 20, "교제"), (ln, 90, 1180, 40, 20, "명단")]
+    for i, name in enumerate(["Alisson", "Jacquet", "Wirtz", "lsak", "Chelsea"]):  # Chelsea는 선수 아님
+        words.append((ln + 1 + i, 60 + i * 120, 1270, 60, 20, name))
+    players = ocr.match_players(words, L.load_squad("liverpool"))
+    names = [p[0] for p in players]
+    assert "Van Dijk" in names and "Mac Allister" in names and "McConnell" in names and "Barcola" in names
+    got_xi, subs, warn = ocr.split_xi(players, words)
+    assert len(got_xi) == 11 and subs == ["Alisson", "Jacquet", "Wirtz", "Isak"] and warn is None
+    assert not b"<html>".startswith(ocr.MAGIC) and b"\x89PNG\r\n".startswith(ocr.MAGIC)

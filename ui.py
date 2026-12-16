@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """라인업 그래픽 웹 화면. 4_ui.bat(또는 py ui.py)으로 실행하면 브라우저가 열림. 이 창을 닫으면 종료."""
-import contextlib, io, json, os, re, sys, threading, webbrowser
+import base64, contextlib, io, json, os, re, sys, tempfile, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import lineup as L
+import ocr
 
 PORT = 8765
 state = {"job": None, "log": [], "stop": threading.Event()}
@@ -56,6 +57,26 @@ def job(path, d):
     return None, None
 
 
+def read_lineup_image(d):
+    """붙여넣은 이미지(data URL) -> 명단 글자. 작업 칸과 별개로 바로 답함(몇 초 걸림)"""
+    try:
+        raw = base64.b64decode(d.get("image", "").split(",", 1)[-1], validate=True)
+    except ValueError:
+        return {"error": "이미지를 읽지 못했습니다."}
+    if not raw.startswith(ocr.MAGIC):
+        return {"error": "PNG·JPG·GIF·BMP·WEBP 이미지만 됩니다."}
+    fd, path = tempfile.mkstemp(suffix=".img")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+        team, text, warn = ocr.lineup_text(path, d.get("team") or None)
+        return {"team": team, "text": text, "warn": warn}
+    except Exception as ex:
+        return {"error": str(ex)}
+    finally:
+        os.remove(path)
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -90,10 +111,15 @@ class H(BaseHTTPRequestHandler):
         # JSON만 받음: 다른 사이트가 브라우저를 통해 몰래 보내는 요청은 사전 확인에서 막힘
         if self.headers.get("Content-Type") != "application/json":
             return self.send(403, b"{}")
+        size = int(self.headers.get("Content-Length") or 0)
+        if size > 25_000_000:  # 이미지(base64)도 이 정도면 충분
+            return self.send(413, b"{}")
         try:
-            d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            d = json.loads(self.rfile.read(size) or b"{}")
         except ValueError:
             return self.send(400, b"{}")
+        if self.path == "/ocr":
+            return self.send(200, json.dumps(read_lineup_image(d), ensure_ascii=False).encode())
         if self.path == "/stop":
             state["stop"].set()
             return self.send(200, b"{}")
@@ -138,7 +164,11 @@ button.sub{background:#4a1520}button:disabled{opacity:.45;cursor:default}
 <section><h2>2. 기사 주소로 바로 만들기</h2>
 <label for="url">기사 주소</label><input id="url" placeholder="리버풀·아스널·맨시티·맨유 홈페이지 기사 주소">
 <button data-go="/url">만들기</button></section>
-<section><h2>3. 명단 붙여넣어 만들기</h2>
+<section><h2>3. 이미지로 명단 채우기</h2>
+<label for="pic">라인업 이미지 (SNS·홈페이지 이미지를 복사해 이 화면에서 Ctrl+V, 또는 파일 선택)</label>
+<input id="pic" type="file" accept="image/*">
+<p id="ocrmsg" style="font-size:13px;margin:8px 0 0">읽은 명단이 아래 칸에 채워집니다. 확인하고 고친 뒤 "만들기"를 누르세요.</p></section>
+<section><h2>4. 명단 붙여넣어 만들기</h2>
 <label for="text">명단</label><textarea id="text" placeholder="Liverpool: ... (또는 Arsenal: ...)&#10;Subs: ..."></textarea>
 <button data-go="/text">만들기</button></section>
 </div><div>
@@ -159,6 +189,23 @@ document.querySelectorAll("[data-go]").forEach(b => b.onclick = async () => {
 });
 $("stop").onclick = () => post("/stop").then(tick);
 $("open").onclick = () => post("/open");
+// 이미지 -> 글자 인식 -> 명단 칸 채우기. 팀은 선수를 가장 많이 찾은 팀으로 자동 선택
+async function readPic(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  $("ocrmsg").textContent = "이미지를 읽는 중… (몇 초 걸립니다)";
+  const image = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+  const res = await (await post("/ocr", {image})).json();
+  if (res.error) { $("ocrmsg").textContent = "[오류] " + res.error; return; }
+  $("team").value = res.team; $("team").dispatchEvent(new Event("change"));
+  $("text").value = res.text;
+  $("ocrmsg").textContent = (res.warn ? "[확인] " + res.warn + " " : "") + "아래 명단을 확인하고 「만들기」를 누르세요.";
+  $("text").focus();
+}
+$("pic").onchange = e => readPic(e.target.files[0]);
+document.addEventListener("paste", e => {
+  const item = [...e.clipboardData.items].find(i => i.type.startsWith("image/"));
+  if (item) { e.preventDefault(); readPic(item.getAsFile()); }
+});
 // 감시는 자동 감시가 되는 팀(data-w)을 골랐을 때만 누를 수 있음
 function watchable() {
   const w = $("team").selectedOptions[0].dataset.w, b = document.querySelector('[data-go="/watch"]');
