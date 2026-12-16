@@ -192,3 +192,15 @@ def test_ocr_match_and_split():
     got_xi, subs, warn = ocr.split_xi(players, words)
     assert len(got_xi) == 11 and subs == ["Alisson", "Jacquet", "Wirtz", "Isak"] and warn is None
     assert not b"<html>".startswith(ocr.MAGIC) and b"\x89PNG\r\n".startswith(ocr.MAGIC)
+
+
+def test_ocr_split_warnings():
+    import ocr
+    pl = [(f"P{i}", 100, 100 + i * 10) for i in range(13)]
+    head = [(0, 40, 50, 40, 20, "SUBS")]  # 제목이 모든 선수보다 위: 아래 띠 모양이 아니라 가까운 순으로 2명
+    xi, subs, warn = ocr.split_xi(pl, head)
+    assert len(xi) == 11 and len(subs) == 2 and warn is None
+    xi, subs, warn = ocr.split_xi(pl[:10], head)
+    assert len(xi) == 10 and "10명만" in warn
+    xi, subs, warn = ocr.split_xi(pl, [])  # 제목 없음: 읽은 순서로 나누고 확인 요청
+    assert len(xi) == 11 and subs == ["P11", "P12"] and "제목" in warn

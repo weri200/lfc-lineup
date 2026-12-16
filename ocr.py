@@ -122,7 +122,8 @@ def split_xi(players, words):
         subs = sorted(below, key=lambda p: (p[1] - hx) ** 2 + (p[2] - hy) ** 2)[:extra]
     sub_names = {p[0] for p in subs}
     xi = [n for n in names if n not in sub_names]
-    warn = None if len(xi) == 11 else f"선발을 {len(xi)}명만 찾았습니다. 빠진 선수를 직접 넣어 주세요."
+    warn = (None if len(xi) == 11 else f"선발을 {len(xi)}명만 찾았습니다. 빠진 선수를 직접 넣어 주세요." if len(xi) < 11
+            else f"선발이 {len(xi)}명입니다. 교체 선수를 Subs 줄로 옮겨 주세요.")
     return xi, [n for n in names if n in sub_names], warn
 
 
