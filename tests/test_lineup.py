@@ -113,3 +113,52 @@ def test_watch_now_skips_wait(monkeypatch):
     a = A(kickoff=ko, every=60)
     a.now = True
     assert L.watch(a) == "ok" and max(slept) == 60
+
+CITY = """<html><body><p>City make eight changes for Carabao Cup quarter-final with Bradford</p>
+<p>CITY XI: Rulli, Nunes, Dias (C), Reis, O’Reilly, Lewis, Bouaddi, Semenyo, Cherki, Allan, Foden</p>
+<p>Subs: Bettinelli, Guéhi, Ndiaye, Aït-Nouri, Khusanov, McAidoo, F. Samba, Oliver</p>
+<p>BRADFORD CITY XI: McCracken, Touray (C), Gillesphey, Connolly, Neufville, Phillips, Beesley, Baldwin, Jackson, Swan, Pennington</p>
+<p>Subs: Dawson, Humphrys, Matthews, Pratt, Cartwright, Powell, O’Keeffe, Ibbitson, Gomes</p></body></html>"""
+
+# 맨유: 본문은 페이지 안 JSON(이스케이프된 Contentful 문서)에만 있음
+MUFC = ('<html><head><title>Pochettino names United team to face Palace | Manchester United</title></head><body>'
+        '<script>self.__next_f.push([1,"{\\"nodeType\\":\\"paragraph\\",\\"content\\":[{\\"value\\":\\"Our Premier League clash at Selhurst Park\\"}]},'
+        '{\\"nodeType\\":\\"paragraph\\",\\"content\\":[{\\"value\\":\\"United: \\"},{\\"value\\":\\"Lammens; Dalot, Maguire, Heaven, Shaw; Santos, Tielemans; Mbeumo, Fernandes (c), Mount; Zirkzee.\\"}]},'
+        '{\\"nodeType\\":\\"paragraph\\",\\"content\\":[{\\"value\\":\\"Substitutes: \\"},{\\"value\\":\\"Heaton, Yoro, Martínez, Mainoo, Ugarte, Amad, Cunha, Sesko, Lacey.\\"}]},'
+        '{\\"nodeType\\":\\"paragraph\\",\\"content\\":[{\\"value\\":\\"Crystal Palace: \\"},{\\"value\\":\\"A, B, C, D, E, F, G, H, I, J, K.\\"}]}"])</script></body></html>')
+
+
+def test_mancity(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(L, "OUT", tmp_path)
+    d = json.loads(L.build(L.to_text(CITY), A(team="mancity", formation=None), "").read_text(encoding="utf-8"))
+    assert (d["상대"], d["대회"]) == ("브래드퍼드", "카라바오컵")
+    names = {p["name"]: p["no"] for r in d["선발"] for p in r}
+    assert names["O'Reilly"] == 33 and None not in names.values() and len(d["교체"]) == 8
+    assert [p["name"] for p in d["선발"][-1]] == ["Rulli"]
+    html = L.page(d)
+    assert "<h1>MAN CITY</h1>" in html and "#6CABDD" in html and 'stroke="#1C2C5B"' in html
+
+
+def test_manutd_url(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setattr(L, "OUT", tmp_path)
+    monkeypatch.setattr(L, "get", lambda u: MUFC)
+    monkeypatch.setattr(L, "finish", lambda p: p)
+    a = A(formation=None)
+    d = json.loads(L.from_url("https://www.manutd.com/en/news/confirmed-united-team-x", a).read_text(encoding="utf-8"))
+    assert a.team == "manutd" and (d["상대"], d["대회"]) == ("크리스털 팰리스", "프리미어리그")
+    names = {p["name"]: p["no"] for r in d["선발"] for p in r}
+    assert names["Fernandes"] == 8 and names["Santos"] == 17 and None not in names.values() and len(d["교체"]) == 9
+
+
+def test_terms_block_chelsea_spurs(monkeypatch):
+    # 첼시·토트넘은 약관상 홈페이지를 읽지 않음: 주소 거부, 감시 안내만, 붙여넣기는 됨
+    monkeypatch.setattr(L, "get", lambda u: (_ for _ in ()).throw(AssertionError("읽으면 안 됨")))
+    for u in ("https://www.chelseafc.com/en/news/article/x", "https://www.tottenhamhotspur.com/news/x"):
+        try:
+            L.from_url(u, A()); assert False, u
+        except ValueError: pass
+    assert L.watch(A(team="chelsea")) is None and L.watch(A(team="tottenham")) is None
+    xi, subs = L.parse_names("Chelsea: Martínez, James, Fofana, Colwill, Hato, Caicedo, Lavia, Palmer, Neto, Estêvão, João Pedro\nSubs: Penders, Gusto", "Chelsea")
+    assert len(xi) == 11 and subs == ["Penders", "Gusto"]

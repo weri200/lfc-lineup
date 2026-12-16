@@ -70,8 +70,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             forms = "".join(f"<option>{f}</option>" for f in L.SLOTS)
-            teams = "".join(f'<option value="{t}">{c["label"]}{"" if c["lists"] else " (자동 감시 없음)"}</option>'
-                            for t, c in L.CLUBS.items())
+            note = lambda c: "" if c["lists"] else " (붙여넣기만: 구단 약관)" if not c["site"] else " (자동 감시 없음)"
+            teams = "".join(f'<option value="{t}">{c["name"]}{note(c)}</option>' for t, c in L.CLUBS.items())
             page = PAGE.replace("<!--FORMS-->", forms).replace("<!--TEAMS-->", teams)
             return self.send(200, page.encode(), "text/html; charset=utf-8")
         if self.path == "/status":
@@ -135,7 +135,7 @@ button.sub{background:#4a1520}button:disabled{opacity:.45;cursor:default}
 <button data-go="/watch">감시 시작</button> <button class="sub" id="stop">중지</button>
 <p style="font-size:13px;margin:8px 0 0">"감시 시작"을 누르면 바로 1분마다 홈페이지를 확인합니다. 킥오프 시각을 넣으면 그 시각에 멈추고, 비우면 4시간 동안 확인합니다. PC 절전과 검은 창 닫기에 주의하세요.</p></section>
 <section><h2>2. 기사 주소로 바로 만들기</h2>
-<label for="url">기사 주소</label><input id="url" placeholder="liverpoolfc.com 또는 arsenal.com 기사 주소">
+<label for="url">기사 주소</label><input id="url" placeholder="리버풀·아스널·맨시티·맨유 홈페이지 기사 주소">
 <button data-go="/url">만들기</button></section>
 <section><h2>3. 명단 붙여넣어 만들기</h2>
 <label for="text">명단</label><textarea id="text" placeholder="Liverpool: ... (또는 Arsenal: ...)&#10;Subs: ..."></textarea>

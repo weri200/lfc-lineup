@@ -30,6 +30,25 @@ CLUBS = {
         "lists": [], "slug": None,
         # 아스널 상징색: 빨강·흰색에 남색(#063672)과 금색. 금색은 빨강 위에서 읽히도록 밝게
         "bg": "#DB0007", "accent": "#F2D27A", "bench": "#063672", "sub": "#D5DEEF"},
+    # 맨시티: "CITY XI: ..." 형식. 뉴스 사이트맵(캐시 2분)으로 감시. 실전 미확인(2026-12-17 조사)
+    "mancity": {
+        "name": "MAN CITY", "label": "City XI", "site": "https://www.mancity.com", "squad": "squad_mancity.json",
+        "lists": ["/newssitemap.xml"], "slug": r"/news/(mens/team-news-manchester-city-[a-z0-9-]+)",
+        # 하늘색 배경은 흰 글자가 잘 안 보여 글자·선(fg)을 남색으로
+        "bg": "#6CABDD", "fg": "#1C2C5B", "accent": "#FFFFFF", "bench": "#1C2C5B", "sub": "#D7E8F6"},
+    # 맨유: 기사 주소가 매번 달라 자동 감시 없음. 본문은 페이지 안 JSON에만 있음("United: GK; 수비; ...")
+    "manutd": {
+        "name": "MAN UTD", "label": "United", "site": "https://www.manutd.com", "squad": "squad_manutd.json",
+        "lists": [], "slug": None, "richtext": True,
+        "bg": "#DA291C", "accent": "#FBE122", "bench": "#141414", "sub": "#E6E6E6"},
+    # 첼시·토트넘: 이용약관이 자동 수단의 스크래핑·데이터 수집을 금지(2026-12-17 확인). 홈페이지를 읽지 않고 붙여넣기만
+    "chelsea": {
+        "name": "CHELSEA", "label": "Chelsea", "site": None, "squad": "squad_chelsea.json", "lists": [], "slug": None,
+        "bg": "#034694", "accent": "#E8B84A", "bench": "#021F45", "sub": "#D0DDEF"},
+    "tottenham": {
+        "name": "TOTTENHAM", "label": "Tottenham", "site": None, "squad": "squad_tottenham.json", "lists": [], "slug": None,
+        # 흰 홈 유니폼 상징: 흰 배경에 남색 글자·선
+        "bg": "#FFFFFF", "fg": "#132257", "accent": "#4A82D6", "bench": "#132257", "sub": "#D3D9EA"},
 }
 SIGN = "weri"  # 만든 사람 서명. 경기장 한가운데(모든 포메이션에서 선수 글자와 안 겹치는 자리)에 아주 작게 한 번
 COMPS = {"Carabao Cup": "카라바오컵", "Champions League": "챔피언스리그",
@@ -41,6 +60,7 @@ TEAMS = {
     "Leeds United": "리즈", "Manchester City": "맨시티", "Manchester United": "맨유",
     "Newcastle United": "뉴캐슬", "Nottingham Forest": "노팅엄", "Sunderland": "선덜랜드",
     "Tottenham Hotspur": "토트넘", "FC Porto": "포르투", "LASK": "LASK", "Liverpool": "리버풀",
+    "Bradford City": "브래드퍼드", "Hull City": "헐 시티", "Coventry City": "코번트리",
 }
 SLOTS = {
     "4-2-3-1": [["ST"], ["LW", "AM", "RW"], ["LDM", "RDM"], ["LB", "LCB", "RCB", "RB"], ["GK"]],
@@ -87,18 +107,35 @@ def to_text(page):
     return html.unescape(re.sub(r"<[^>]+>", "", page)).replace("\xa0", " ")
 
 
+def rich_text(raw):
+    """맨유처럼 본문이 페이지 안 JSON(Contentful 문서)에만 있을 때 문단마다 한 줄로 꺼냄"""
+    lines = []
+    for para in raw.replace('\\"', '"').split('"nodeType":"paragraph"'):
+        vals = re.findall(r'"value":"((?:[^"\\]|\\.)*)"', para)
+        try:
+            vals = [json.loads(f'"{v}"') for v in vals]
+        except ValueError:
+            pass
+        lines.append("".join(vals))
+    return "\n".join(lines)
+
+
+def split_names(s):
+    return [n.strip(" .*") for n in re.split(r"[,;]", s) if n.strip(" .*")]
+
+
 def names_after(label, text):
     m = re.search(rf"(?im)^\W*{label}\s*:\W*([^\n]+)", text)
-    if not m:
-        return []
-    return [n.strip(" .*") for n in re.split(r"[,;]", m.group(1)) if n.strip(" .*")]
+    return split_names(m.group(1)) if m else []
 
 
 def parse_names(text, label="Liverpool"):
-    xi = next((n for lab in (label, "Starting XI", "XI") if len(n := names_after(lab, text)) == 11), [])
-    if not xi:
-        raise ValueError(f"선발 11명을 찾지 못했습니다. ('{label}: ...' 줄이 11명인지 확인하세요)")
-    return xi, names_after(r"(?:Subs|Substitutes)", text)
+    # 같은 이름표 줄이 앞에 또 있어도 11명인 첫 줄을 씀. 교체 명단은 그 줄 뒤에서 찾음
+    for lab in (label, "Starting XI", "XI"):
+        for m in re.finditer(rf"(?im)^\W*{lab}\s*:\W*([^\n]+)", text):
+            if len(xi := split_names(m.group(1))) == 11:
+                return xi, names_after(r"(?:Subs|Substitutes)", text[m.end():])
+    raise ValueError(f"선발 11명을 찾지 못했습니다. ('{label}: ...' 줄이 11명인지 확인하세요)")
 
 
 def arrange(players, formation):
@@ -158,6 +195,8 @@ def build(text, args, title=""):
             skip = {club["label"].lower(), "subs", "substitutes", "starting xi", "xi"}
             opp = next((m[1].strip() for m in re.finditer(r"(?m)^\W*([A-Z][\w&.' -]{1,40}?)\s*:([^\n]+)", text)
                         if m[1].strip().lower() not in skip and len(re.split(r"[,;]", m[2].strip(" ."))) == 11), "")
+            opp = re.sub(r"(?i)\s+XI$", "", opp)  # 맨시티 기사: "BRADFORD CITY XI"
+            opp = opp.title() if opp.isupper() else opp
         opp = TEAMS.get(opp, opp)
     comp = args.comp
     if not comp:
@@ -208,6 +247,7 @@ def page(d):
                      f'<b>{e(no)}</b><span>{e(p["name"])}</span></div>')
     team = d.get("팀", "liverpool")  # 팀 칸이 없는 예전 JSON은 리버풀
     club = CLUBS[team]
+    fg = club.get("fg", "#fff")  # 글자·선 색. 밝은 배경 팀(맨시티·토트넘)은 남색
     keepers = {p["name"] for p in load_squad(team).values() if "GK" in p["pos"]}
     subs = d["교체"]
     sub = "".join(f'<div class="s{" gk" if p["name"] in keepers else ""}"><b>{e(p["no"] if p["no"] is not None else "?")}</b>'
@@ -217,7 +257,7 @@ def page(d):
     vs = f'<div class="vs">vs {e(d["상대"])}</div>' if d["상대"] else ""
     return f"""<!doctype html><html lang="ko"><meta charset="utf-8"><style>{fonts()}
 *{{box-sizing:border-box}}body{{margin:0}}
-#c{{position:relative;width:1080px;height:1350px;overflow:hidden;background:{club['bg']};color:#fff;font-family:'Barlow Condensed','Noto Sans KR',sans-serif}}
+#c{{position:relative;width:1080px;height:1350px;overflow:hidden;background:{club['bg']};color:{fg};font-family:'Barlow Condensed','Noto Sans KR',sans-serif}}
 svg{{position:absolute;left:0;top:0}}
 h1{{position:absolute;left:40px;top:36px;margin:0;font:400 {min(132, 1188 // len(club['name']))}px/142px Anton}}
 .m{{position:absolute;right:40px;top:48px;text-align:right;font:500 24px/34px 'Noto Sans KR'}}
@@ -226,15 +266,15 @@ h1{{position:absolute;left:40px;top:36px;margin:0;font:400 {min(132, 1188 // len
 .p b{{display:block;font:400 92px/100px Anton}}
 .p span{{display:block;margin-top:6px;font-size:34px;line-height:38px;font-weight:700;white-space:nowrap}}
 .gk b{{color:{club['accent']}}}
-.bench{{position:absolute;left:0;right:0;top:1156px;bottom:0;padding:20px 40px 0;background:{club['bench']}}}
+.bench{{position:absolute;left:0;right:0;top:1156px;bottom:0;padding:20px 40px 0;background:{club['bench']};color:#fff}}
 .bench h2{{margin:0 0 12px;font:700 24px/32px 'Noto Sans KR'}}
 .g{{display:flex;justify-content:{'space-around' if len(subs) <= 9 else 'space-between'}}}
 .s{{text-align:center}}.s b{{display:block;font:400 40px/46px Anton}}
 .s span{{display:block;margin-top:4px;font-size:{fs}px;line-height:30px;font-weight:600;white-space:nowrap;color:{club['sub']}}}
 </style><div id="c">
 <svg width="1080" height="1156" style="font-family:Anton">
-<text x="540" y="726" text-anchor="middle" font-size="15" fill="#fff" fill-opacity=".35">{SIGN}</text></svg>
-<svg width="1080" height="1156" fill="none" stroke="#fff" stroke-width="4"><g transform="translate(0 206)">
+<text x="540" y="726" text-anchor="middle" font-size="15" fill="{fg}" fill-opacity=".35">{SIGN}</text></svg>
+<svg width="1080" height="1156" fill="none" stroke="{fg}" stroke-width="4"><g transform="translate(0 206)">
 <path d="M40 0H1040V920H40Z"/><path d="M350 0A190 190 0 0 0 730 0"/><path d="M250 920V746H830V920M465 746A110 110 0 0 1 615 746"/></g></svg>
 <h1>{e(club['name'])}</h1><div class="m">{vs}{lines}</div>{body}
 <div class="bench"><h2>교체 명단</h2><div class="g">{sub}</div></div></div></html>"""
@@ -285,14 +325,19 @@ def get(url):
 def from_url(url, args):
     """주소의 사이트로 팀을 정함(지원하는 구단 홈페이지 기사만)"""
     host = lambda u: (urlparse(u).hostname or "").removeprefix("www.")
-    team = next((t for t, c in CLUBS.items() if urlparse(url).scheme == "https" and host(url) == host(c["site"])), None)
+    sites = {t: c["site"] for t, c in CLUBS.items() if c["site"]}  # 약관상 읽지 않는 팀(site 없음)은 제외
+    team = next((t for t, s in sites.items() if urlparse(url).scheme == "https" and host(url) == host(s)), None)
     if not team:
-        raise ValueError("지원하는 구단 홈페이지 기사 주소만 쓸 수 있습니다: "
-                         + ", ".join(host(c["site"]) for c in CLUBS.values()))
+        raise ValueError("이 주소는 읽을 수 없습니다. 기사 주소를 쓸 수 있는 구단: "
+                         + ", ".join(host(s) for s in sites.values())
+                         + " (첼시·토트넘은 이용약관 때문에 명단 붙여넣기만 됩니다)")
     args.team = team
     raw = get(url)
     m = re.search(r"(?is)<title[^>]*>(.*?)</title>", raw)
-    return finish(build(to_text(raw), args, html.unescape(m.group(1)) if m else ""))
+    text = to_text(raw)
+    if CLUBS[team].get("richtext"):  # JSON 속 본문을 앞에 둬야 대회명도 기사 첫 문단에서 찾음
+        text = rich_text(raw) + "\n" + text
+    return finish(build(text, args, html.unescape(m.group(1)) if m else ""))
 
 
 def finish(path):
@@ -324,8 +369,11 @@ def scan(club):
 
 def watch(args):
     club = CLUBS[args.team]
+    if not club["site"]:
+        print(f"[안내] {club['name']}은(는) 구단 이용약관이 자동 수집을 금지해서 홈페이지를 읽지 않습니다. 명단을 붙여넣어 주세요.")
+        return None
     if not club["lists"]:
-        print(f"[안내] {club['label']}은(는) 자동 감시를 지원하지 않습니다. 기사 주소나 명단 붙여넣기로 만들어 주세요.")
+        print(f"[안내] {club['name']}은(는) 자동 감시를 지원하지 않습니다. 기사 주소나 명단 붙여넣기로 만들어 주세요.")
         return None
     site = club["site"]
     end = None
