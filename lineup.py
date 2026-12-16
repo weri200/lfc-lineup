@@ -19,7 +19,8 @@ KST = ZoneInfo("Asia/Seoul")
 CLUBS = {
     "liverpool": {
         "name": "LIVERPOOL", "label": "Liverpool", "site": "https://www.liverpoolfc.com", "squad": "squad.json",
-        "lists": ["/news/tag/team-news", "/news"],
+        # 자동 감시 끔(2026-12-17 사용자 결정): 이용약관이 대량·자동·체계적 추출을 금지. 다시 켜려면 ["/news/tag/team-news", "/news"]
+        "lists": [],
         # 1군 기사만: "...line-up-v-상대". 유스(for ... cup), 여자팀 기사는 걸리지 않음
         "slug": r"/news/((?:team-news-)?confirmed-liverpool-line(?:-up)?-v-[a-z0-9-]+)",
         # bg 배경, accent 골키퍼 번호, bench 교체 명단 띠, sub 교체 선수 이름

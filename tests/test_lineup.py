@@ -19,7 +19,12 @@ def test_article(tmp_path, monkeypatch):
     assert [[p["name"] for p in r] for r in d["선발"]] == [["Barcola"], ["Ngumoha", "McConnell", "Muñoz"],
         ["Mac Allister", "Nyoni"], ["Tsimikas", "Gomez", "Araujo", "Frimpong"], ["Mamardashvili"]]
 
+def lfc_watch_on(monkeypatch):
+    # 리버풀 자동 감시는 약관 때문에 꺼 둠. 감시 로직(맨시티도 씀)은 리버풀 가짜 목록으로 시험
+    monkeypatch.setitem(L.CLUBS["liverpool"], "lists", ["/news/tag/team-news", "/news"])
+
 def test_watch(monkeypatch):
+    lfc_watch_on(monkeypatch)
     n = {"i": 0}
     def get(u):
         if "/tag/" in u:
@@ -52,6 +57,7 @@ def test_formation_guess():
     assert not {p["name"] for p in rows[-2]} & {"Isak", "Ekitike", "Gakpo", "Chiesa", "Barcola"}
 
 def test_watch_list_fails_first(monkeypatch):
+    lfc_watch_on(monkeypatch)
     # 첫 확인에서 team-news 목록만 실패 -> 다음 확인에서 옛 기사(포르투전)를 새 기사로 착각하면 안 됨
     n = {"i": 0}
     def get(u):
@@ -98,6 +104,7 @@ def test_url_picks_team(tmp_path, monkeypatch):
         except ValueError: pass
 
 def test_watch_now_skips_wait(monkeypatch):
+    lfc_watch_on(monkeypatch)
     # 화면에서 시작(now=True)하면 킥오프가 한참 남아도 90분 전까지 기다리지 않고 바로 확인
     from datetime import datetime, timedelta
     n, slept = {"i": 0}, []
@@ -160,5 +167,6 @@ def test_terms_block_chelsea_spurs(monkeypatch):
             L.from_url(u, A()); assert False, u
         except ValueError: pass
     assert L.watch(A(team="chelsea")) is None and L.watch(A(team="tottenham")) is None
+    assert L.watch(A()) is None  # 리버풀도 감시 끔(약관)
     xi, subs = L.parse_names("Chelsea: Martínez, James, Fofana, Colwill, Hato, Caicedo, Lavia, Palmer, Neto, Estêvão, João Pedro\nSubs: Penders, Gusto", "Chelsea")
     assert len(xi) == 11 and subs == ["Penders", "Gusto"]
