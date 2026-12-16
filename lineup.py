@@ -81,7 +81,7 @@ LINE = {**dict.fromkeys(["GK"], 0), **dict.fromkeys(["LB", "LCB", "CB", "RCB", "
 
 
 def key(s):
-    s = unicodedata.normalize("NFKD", s.translate(str.maketrans("øØ", "oO")))  # Ødegaard: Ø는 분해되지 않음
+    s = unicodedata.normalize("NFKD", s.translate(str.maketrans("øØłŁđĐ", "oOlLdD")))  # Ødegaard·Łukasz: 분해되지 않는 글자
     return re.sub(r"[^a-z]", "", "".join(c for c in s if not unicodedata.combining(c)).lower())
 
 
@@ -234,7 +234,8 @@ def fonts():
 
 
 def page(d):
-    e = lambda s: html.escape(str(s))
+    # Barlow Condensed의 Ø는 오른쪽 여백이 0.1em쯤 넓게 잘못 들어 있어(굵기 700: 104, 600: 160/1000) 그만큼 당김
+    e = lambda s: html.escape(str(s)).replace("Ø", '<i class="oe">Ø</i>')
     rows, n = d["선발"], len(d["선발"])
     # 수비와 골키퍼 줄은 고정하고(페널티 박스 선과 맞춤) 나머지 줄을 고르게 배치
     tops = [24 + i * (577 - 24) / (n - 2) for i in range(n - 1)] + [762]
@@ -269,6 +270,7 @@ h1{{position:absolute;left:40px;top:36px;margin:0;font:400 {min(132, 1188 // len
 .gk b{{color:{club['accent']}}}
 .bench{{position:absolute;left:0;right:0;top:1156px;bottom:0;padding:20px 40px 0;background:{club['bench']};color:#fff}}
 .sig{{position:absolute;right:16px;bottom:8px;font:500 14px/18px 'Barlow Condensed';color:#fff;opacity:.55}}
+.oe{{font-style:normal;letter-spacing:-.07em}}.s .oe{{letter-spacing:-.12em}}
 .bench h2{{margin:0 0 12px;font:700 24px/32px 'Noto Sans KR'}}
 .g{{display:flex;justify-content:{'space-around' if len(subs) <= 9 else 'space-between'}}}
 .s{{text-align:center}}.s b{{display:block;font:400 40px/46px Anton}}

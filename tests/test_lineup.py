@@ -17,7 +17,7 @@ def test_article(tmp_path, monkeypatch):
     d = json.loads(L.build(L.to_text(ART), A(), "Team news: Confirmed Liverpool line-up v AFC Bournemouth - Liverpool FC").read_text(encoding="utf-8"))
     assert (d["상대"], d["대회"], len(d["교체"])) == ("본머스", "카라바오컵", 9)
     assert [[p["name"] for p in r] for r in d["선발"]] == [["Barcola"], ["Ngumoha", "McConnell", "Muñoz"],
-        ["Mac Allister", "Nyoni"], ["Tsimikas", "Gomez", "Araujo", "Frimpong"], ["Mamardashvili"]]
+        ["Mac Allister", "Nyoni"], ["Tsimikas", "Gomez", "Araújo", "Frimpong"], ["Mamardashvili"]]
 
 def lfc_watch_on(monkeypatch):
     # 리버풀 자동 감시는 약관 때문에 꺼 둠. 감시 로직(맨시티도 씀)은 리버풀 가짜 목록으로 시험
@@ -85,7 +85,7 @@ def test_arsenal(tmp_path, monkeypatch):
     d = json.loads(L.build(L.to_text(ARS), A(team="arsenal", formation=None), "Team news: Saliba returns").read_text(encoding="utf-8"))
     assert (d["팀"], d["상대"]) == ("arsenal", "본머스")
     names = {p["name"]: p["no"] for r in d["선발"] for p in r}
-    assert names["Odegaard"] == 8 and names["Guimarães"] == 39 and None not in names.values()
+    assert names["Ødegaard"] == 8 and names["Guimarães"] == 39 and None not in names.values()
     assert [p["name"] for p in d["선발"][-1]] == ["Raya"] and len(d["교체"]) == 9
     html = L.page(d)
     assert "<h1>ARSENAL</h1>" in html and "#DB0007" in html and "#063672" in html and "LIVERPOOL" not in html
