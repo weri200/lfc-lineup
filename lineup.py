@@ -6,7 +6,7 @@
   python lineup.py text <명단.txt>                         붙여넣은 명단으로 생성
   python lineup.py render <output/....json>                자리·이름을 고친 뒤 다시 생성
 """
-import argparse, html, json, os, random, re, sys, time, unicodedata
+import argparse, html, json, os, re, sys, time, unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -22,17 +22,16 @@ CLUBS = {
         "lists": ["/news/tag/team-news", "/news"],
         # 1군 기사만: "...line-up-v-상대". 유스(for ... cup), 여자팀 기사는 걸리지 않음
         "slug": r"/news/((?:team-news-)?confirmed-liverpool-line(?:-up)?-v-[a-z0-9-]+)",
-        # bg 배경, accent 골키퍼 번호, bench 교체 명단 띠, sub 교체 선수 이름. 리버풀은 확정된 원래 디자인 그대로
-        "bg": "#BE0F2B", "accent": "#FFD54A", "bench": "#22060B", "sub": "#F3DDE0",
-        "rain": ["#A30B23", "#AA0D26", "#9C0A21", "#A30B23", "#CE2742", "#AA0D26", "#A30B23"]},
+        # bg 배경, accent 골키퍼 번호, bench 교체 명단 띠, sub 교체 선수 이름
+        "bg": "#BE0F2B", "accent": "#FFD54A", "bench": "#22060B", "sub": "#F3DDE0"},
     # 아스널: 기사 목록이 자바스크립트로 그려지고 요청이 몰리면 503으로 막혀 자동 감시는 없음(2026-12-17 조사)
     "arsenal": {
         "name": "ARSENAL", "label": "Arsenal", "site": "https://www.arsenal.com", "squad": "squad_arsenal.json",
         "lists": [], "slug": None,
         # 아스널 상징색: 빨강·흰색에 남색(#063672)과 금색. 금색은 빨강 위에서 읽히도록 밝게
-        "bg": "#DB0007", "accent": "#F2D27A", "bench": "#063672", "sub": "#D5DEEF",
-        "rain": ["#BF0006", "#C70007", "#B50006", "#BF0006", "#EB2A33", "#C70007", "#BF0006"]},
+        "bg": "#DB0007", "accent": "#F2D27A", "bench": "#063672", "sub": "#D5DEEF"},
 }
+SIGN = "weri"  # 만든 사람 서명. 배경 오른쪽 아래 경기장 선 바깥에 아주 작게 한 번
 COMPS = {"Carabao Cup": "카라바오컵", "Champions League": "챔피언스리그",
          "Premier League": "프리미어리그", "FA Cup": "FA컵"}
 TEAMS = {
@@ -183,22 +182,6 @@ def build(text, args, title=""):
 
 
 # ---------- 그래픽 ----------
-def rain(name, cols):
-    rnd, sizes = random.Random(8), [34, 58, 26, 44, 30, 66, 38, 26, 52]
-    out, y, i = [], -800, 0
-    while y < 800:
-        s = sizes[i % 9]
-        y += s * .86
-        gap = round(s * 1.6)
-        w = s * .42 * len(name) + gap  # Anton 글자 폭 ≈ 0.42em
-        x = round(-850 - rnd.random() * w)
-        out.append(f'<text x="{x}" y="{round(y)}" font-size="{s}" fill="{cols[i % len(cols)]}" '
-                   f'style="word-spacing:{gap}px">{" ".join([html.escape(name)] * (int(1750 / w) + 3))}</text>')
-        y += rnd.choice([16, 22, 28])
-        i += 1
-    return "".join(out)
-
-
 def fonts():
     faces = [("Anton", 400, "anton-{}-400-normal", ("latin-ext", "latin"))]
     faces += [("Barlow Condensed", w, "barlow-condensed-{}-%d-normal" % w, ("latin-ext", "latin")) for w in (600, 700)]
@@ -249,7 +232,8 @@ h1{{position:absolute;left:40px;top:36px;margin:0;font:400 {min(132, 1188 // len
 .s{{text-align:center}}.s b{{display:block;font:400 40px/46px Anton}}
 .s span{{display:block;margin-top:4px;font-size:{fs}px;line-height:30px;font-weight:600;white-space:nowrap;color:{club['sub']}}}
 </style><div id="c">
-<svg width="1080" height="1156" style="font-family:Anton"><g transform="translate(540 578) rotate(-70)">{rain(club['name'], club['rain'])}</g></svg>
+<svg width="1080" height="1156" style="font-family:Anton">
+<text transform="translate(1066 1138) rotate(-70)" font-size="15" fill="#fff" fill-opacity=".35">{SIGN}</text></svg>
 <svg width="1080" height="1156" fill="none" stroke="#fff" stroke-width="4"><g transform="translate(0 206)">
 <path d="M40 0H1040V920H40Z"/><path d="M350 0A190 190 0 0 0 730 0"/><path d="M250 920V746H830V920M465 746A110 110 0 0 1 615 746"/></g></svg>
 <h1>{e(club['name'])}</h1><div class="m">{vs}{lines}</div>{body}
