@@ -10,7 +10,7 @@ Nothing is posted to any community automatically. Check the image and upload it 
 > **This is an unofficial fan project.** It is not affiliated with, endorsed by, or sponsored by Liverpool, Arsenal,
 > Manchester City, Manchester United, Chelsea, Tottenham Hotspur or the Premier League. See [Notice and contact](#notice-and-contact).
 
-The program's screen and messages are in Korean, because it was made for a Korean fan community.
+The screen can be switched to English; the progress log and error messages are in Korean, because it was made for a Korean fan community.
 
 ## Examples
 
@@ -37,6 +37,8 @@ The program's screen and messages are in Korean, because it was made for a Korea
 
 ### With the screen (recommended): `4_ui.bat`
 A local page (`http://127.0.0.1:8765`) opens in your browser. Closing the black console window stops the program.
+The button at the top right switches the page between **English and Korean** (your choice is remembered); the progress log and error messages stay in Korean.
+On the right, the latest graphic is sized to fit the window height so it is fully visible, with the progress log below it.
 
 1. Pick a team and, if you like, enter the opponent (in Korean), competition and formation. Left blank, they are taken from the article or team sheet.
 2. Make the graphic in one of these ways:
@@ -197,6 +199,7 @@ All work was done on 2026-12-17.
 - Line-up images can be pasted to fill in the team sheet
 - Player names shown with their original special letters (Ø spacing corrected)
 - English README added
+- English/Korean switch added to the screen; the latest graphic moved above the progress log and sized to fit the window
 
 ## Notice and contact
 
