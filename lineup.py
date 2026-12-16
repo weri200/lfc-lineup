@@ -31,7 +31,7 @@ CLUBS = {
         # 아스널 상징색: 빨강·흰색에 남색(#063672)과 금색. 금색은 빨강 위에서 읽히도록 밝게
         "bg": "#DB0007", "accent": "#F2D27A", "bench": "#063672", "sub": "#D5DEEF"},
 }
-SIGN = "weri"  # 만든 사람 서명. 배경 오른쪽 아래 경기장 선 바깥에 아주 작게 한 번
+SIGN = "weri"  # 만든 사람 서명. 경기장 한가운데(모든 포메이션에서 선수 글자와 안 겹치는 자리)에 아주 작게 한 번
 COMPS = {"Carabao Cup": "카라바오컵", "Champions League": "챔피언스리그",
          "Premier League": "프리미어리그", "FA Cup": "FA컵"}
 TEAMS = {
@@ -233,7 +233,7 @@ h1{{position:absolute;left:40px;top:36px;margin:0;font:400 {min(132, 1188 // len
 .s span{{display:block;margin-top:4px;font-size:{fs}px;line-height:30px;font-weight:600;white-space:nowrap;color:{club['sub']}}}
 </style><div id="c">
 <svg width="1080" height="1156" style="font-family:Anton">
-<text transform="translate(1066 1138) rotate(-70)" font-size="15" fill="#fff" fill-opacity=".35">{SIGN}</text></svg>
+<text x="540" y="726" text-anchor="middle" font-size="15" fill="#fff" fill-opacity=".35">{SIGN}</text></svg>
 <svg width="1080" height="1156" fill="none" stroke="#fff" stroke-width="4"><g transform="translate(0 206)">
 <path d="M40 0H1040V920H40Z"/><path d="M350 0A190 190 0 0 0 730 0"/><path d="M250 920V746H830V920M465 746A110 110 0 0 1 615 746"/></g></svg>
 <h1>{e(club['name'])}</h1><div class="m">{vs}{lines}</div>{body}
@@ -275,7 +275,7 @@ def render(path):
 def get(url):
     import requests
     # 목록 페이지가 20초 가까이 걸릴 때가 있음(2026-12-17 측정)
-    r = requests.get(url, timeout=45, headers={"User-Agent": "lfc-lineup-graphic/1.0 (personal use)",
+    r = requests.get(url, timeout=45, headers={"User-Agent": "lineup-graphic/1.0 (personal fan use; +https://github.com/weri200/lineup-graphic)",
                                                "Cache-Control": "no-cache"})
     r.raise_for_status()
     r.encoding = "utf-8"
