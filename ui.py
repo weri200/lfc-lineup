@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import lineup as L
 
 PORT = 8765
-state = {"job": None, "log": [], "stop": threading.Event()}
+state = {"job": None, "log": []}
 lock = threading.Lock()
 
 
@@ -25,7 +25,7 @@ def run(name, fn):
     with lock:
         if state["job"]:
             return False
-        state["job"], state["log"], state["stop"] = name, [], threading.Event()
+        state["job"], state["log"] = name, []
 
     def go():
         with contextlib.redirect_stdout(Log()):
@@ -43,12 +43,6 @@ def run(name, fn):
 
 def job(path, d):
     opts = [f"--{k}={d[k]}" for k in ("team", "formation", "opponent", "comp", "info") if d.get(k)]
-    if path == "/watch":
-        def fn():
-            a = L.args_for(["watch", *opts] + ([f"--kickoff={d['kickoff']}"] if d.get("kickoff") else []))
-            a.stop, a.now = state["stop"], True
-            L.watch(a)
-        return "감시", fn
     if path == "/url":
         return "기사", lambda: L.from_url(d.get("url", "").strip(), L.args_for(["url", "-", *opts]))
     if path == "/text":
@@ -70,7 +64,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/":
             forms = "".join(f"<option>{f}</option>" for f in L.SLOTS)
-            note = lambda c: "" if c["lists"] else " (붙여넣기만: 구단 약관)" if not c["site"] else " (자동 감시 없음)"
+            note = lambda c: "" if c["site"] else " (명단 붙여넣기만: 구단 약관)"
             teams = "".join(f'<option value="{t}">{c["name"]}{note(c)}</option>' for t, c in L.CLUBS.items())
             page = PAGE.replace("<!--FORMS-->", forms).replace("<!--TEAMS-->", teams)
             return self.send(200, page.encode(), "text/html; charset=utf-8")
@@ -93,9 +87,6 @@ class H(BaseHTTPRequestHandler):
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         except ValueError:
             return self.send(400, b"{}")
-        if self.path == "/stop":
-            state["stop"].set()
-            return self.send(200, b"{}")
         if self.path == "/open":
             L.OUT.mkdir(exist_ok=True)
             os.startfile(L.OUT)
@@ -130,14 +121,10 @@ button.sub{background:#4a1520}button:disabled{opacity:.45;cursor:default}
 <div class="row"><div><label for="opponent">상대</label><input id="opponent" placeholder="기사 제목에서"></div>
 <div><label for="formation">포메이션</label><select id="formation"><option value="">자동 추정</option><!--FORMS--></select></div></div>
 <label for="comp">대회</label><input id="comp" placeholder="예: 프리미어리그 · 안필드"></section>
-<section><h2>1. 경기 전 자동 감시</h2>
-<label for="kickoff">킥오프 (한국시간)</label><input id="kickoff" type="datetime-local">
-<button data-go="/watch">감시 시작</button> <button class="sub" id="stop">중지</button>
-<p style="font-size:13px;margin:8px 0 0">지금은 맨시티만 됩니다(리버풀·첼시·토트넘은 구단 이용약관 때문에 끔). "감시 시작"을 누르면 바로 1분마다 홈페이지를 확인합니다. 킥오프 시각을 넣으면 그 시각에 멈추고, 비우면 4시간 동안 확인합니다. PC 절전과 검은 창 닫기에 주의하세요.</p></section>
-<section><h2>2. 기사 주소로 바로 만들기</h2>
+<section><h2>1. 기사 주소로 만들기</h2>
 <label for="url">기사 주소</label><input id="url" placeholder="리버풀·아스널·맨시티·맨유 홈페이지 기사 주소">
 <button data-go="/url">만들기</button></section>
-<section><h2>3. 명단 붙여넣어 만들기</h2>
+<section><h2>2. 명단 붙여넣어 만들기</h2>
 <label for="text">명단</label><textarea id="text" placeholder="Liverpool: ... (또는 Arsenal: ...)&#10;Subs: ..."></textarea>
 <button data-go="/text">만들기</button></section>
 </div><div>
@@ -149,14 +136,13 @@ const $ = id => document.getElementById(id), val = id => $(id).value.trim();
 const post = (p, d = {}) => fetch(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)});
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = async () => {
   const d = {team: val("team"), opponent: val("opponent"), formation: val("formation"), comp: val("comp"),
-             kickoff: val("kickoff").replace("T", " "), url: val("url"), text: $("text").value};
+             url: val("url"), text: $("text").value};
   if (b.dataset.go == "/url" && !d.url) return alert("기사 주소를 넣어 주세요.");
   if (b.dataset.go == "/text" && !d.text.trim()) return alert("명단을 붙여넣어 주세요.");
   const r = await post(b.dataset.go, d);
-  if (r.status == 409) alert("이미 작업이 진행 중입니다. 끝나거나 중지한 뒤 다시 눌러 주세요.");
+  if (r.status == 409) alert("이미 작업이 진행 중입니다. 끝난 뒤 다시 눌러 주세요.");
   tick();
 });
-$("stop").onclick = () => post("/stop").then(tick);
 $("open").onclick = () => post("/open");
 let last = null;
 async function tick() {
