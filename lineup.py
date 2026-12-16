@@ -51,7 +51,7 @@ CLUBS = {
         # 흰 홈 유니폼 상징: 흰 배경에 남색 글자·선
         "bg": "#FFFFFF", "fg": "#132257", "accent": "#4A82D6", "bench": "#132257", "sub": "#D3D9EA"},
 }
-SIGN = "weri"  # 만든 사람 서명. 경기장 한가운데(모든 포메이션에서 선수 글자와 안 겹치는 자리)에 아주 작게 한 번
+SIGN = "github.com/weri200"  # 만든 사람 서명(깃허브 아이디). 교체 명단 띠 오른쪽 아래에 작은 흰 글씨로
 COMPS = {"Carabao Cup": "카라바오컵", "Champions League": "챔피언스리그",
          "Premier League": "프리미어리그", "FA Cup": "FA컵"}
 TEAMS = {
@@ -268,17 +268,16 @@ h1{{position:absolute;left:40px;top:36px;margin:0;font:400 {min(132, 1188 // len
 .p span{{display:block;margin-top:6px;font-size:34px;line-height:38px;font-weight:700;white-space:nowrap}}
 .gk b{{color:{club['accent']}}}
 .bench{{position:absolute;left:0;right:0;top:1156px;bottom:0;padding:20px 40px 0;background:{club['bench']};color:#fff}}
+.sig{{position:absolute;right:16px;bottom:8px;font:500 14px/18px 'Barlow Condensed';color:#fff;opacity:.55}}
 .bench h2{{margin:0 0 12px;font:700 24px/32px 'Noto Sans KR'}}
 .g{{display:flex;justify-content:{'space-around' if len(subs) <= 9 else 'space-between'}}}
 .s{{text-align:center}}.s b{{display:block;font:400 40px/46px Anton}}
 .s span{{display:block;margin-top:4px;font-size:{fs}px;line-height:30px;font-weight:600;white-space:nowrap;color:{club['sub']}}}
 </style><div id="c">
-<svg width="1080" height="1156" style="font-family:Anton">
-<text x="540" y="726" text-anchor="middle" font-size="15" fill="{fg}" fill-opacity=".35">{SIGN}</text></svg>
 <svg width="1080" height="1156" fill="none" stroke="{fg}" stroke-width="4"><g transform="translate(0 206)">
 <path d="M40 0H1040V920H40Z"/><path d="M350 0A190 190 0 0 0 730 0"/><path d="M250 920V746H830V920M465 746A110 110 0 0 1 615 746"/></g></svg>
 <h1>{e(club['name'])}</h1><div class="m">{vs}{lines}</div>{body}
-<div class="bench"><h2>교체 명단</h2><div class="g">{sub}</div></div></div></html>"""
+<div class="bench"><h2>교체 명단</h2><div class="g">{sub}</div><div class="sig">{e(SIGN)}</div></div></div></html>"""
 
 
 def render(path):
