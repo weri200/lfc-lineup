@@ -34,9 +34,11 @@
 실행하면 브라우저에 로컬 화면(`http://127.0.0.1:8765`)이 열립니다. 검은 창을 닫으면 프로그램도 꺼집니다.
 
 1. 팀을 고르고, 필요하면 상대 팀(한글), 대회, 포메이션을 적습니다. 비워 두면 기사와 명단에서 추정합니다.
-2. 아래 두 방법 중 하나로 만듭니다.
+2. 아래 방법 중 하나로 만듭니다.
    - **기사 주소**: 구단 홈페이지의 라인업 기사 주소를 붙여넣습니다. 팀은 주소를 보고 자동으로 고릅니다.
    - **명단 붙여넣기**: `Liverpool: 선수1, 선수2, …` / `Subs: …` 형식의 명단을 붙여넣습니다.
+   - **감시 시작**(자동 감시가 되는 팀만, 지금은 맨시티): 새 라인업 기사가 올라올 때까지 1분마다 확인하다가 자동으로 만듭니다.
+     킥오프 시각을 넣으면 그 시각에 멈추고, 비우면 4시간 동안 확인합니다. 다른 팀을 고르면 버튼이 꺼집니다. PC 절전 모드에 주의하세요.
 3. 완성된 그래픽이 화면에 바로 나오고, `output` 폴더에 저장됩니다.
 
 ### 메모장으로: `3_paste_list.bat`
@@ -46,6 +48,7 @@
     py lineup.py url https://www.liverpoolfc.com/news/...                 기사 주소로
     py lineup.py text list.txt --team chelsea --opponent 아스널            붙여넣은 명단으로
     py lineup.py text list.txt --opponent 본머스 --formation 4-3-3         포메이션 직접 지정
+    py lineup.py watch --team mancity --kickoff "2026-12-20 00:00"         킥오프 90분 전부터 감시(맨시티만)
     py lineup.py render output/20261220_014500.json                        자리를 고친 뒤 다시 만들기
 
 `--team`은 `liverpool`, `arsenal`, `mancity`, `manutd`, `chelsea`, `tottenham` 중 하나입니다(기본 리버풀).
@@ -53,24 +56,24 @@
 
 ## 팀별 지원
 
-| 팀 | 기사 주소 | 명단 붙여넣기 | 비고 |
-|---|---|---|---|
-| 리버풀 | ○ | ○ | |
-| 아스널 | ○ | ○ | |
-| 맨시티 | ○ | ○ | |
-| 맨유 | ○ | ○ | |
-| 첼시 | × | ○ | 구단 약관이 자동 수집을 금지해 홈페이지를 읽지 않음 |
-| 토트넘 | × | ○ | 구단 약관이 스크래핑·크롤링을 금지해 홈페이지를 읽지 않음 |
+| 팀 | 자동 감시 | 기사 주소 | 명단 붙여넣기 | 비고 |
+|---|---|---|---|---|
+| 리버풀 | × | ○ | ○ | 구단 약관이 자동·반복 추출을 금지 |
+| 아스널 | × | ○ | ○ | 기사 목록이 자바스크립트로 그려지고 요청이 몰리면 막힘 |
+| 맨시티 | ○ | ○ | ○ | 뉴스 사이트맵으로 감시(실전 미확인) |
+| 맨유 | × | ○ | ○ | 라인업 기사 주소가 매번 달라 감시 불가 |
+| 첼시 | × | × | ○ | 구단 약관이 자동 수집을 금지해 홈페이지를 읽지 않음 |
+| 토트넘 | × | × | ○ | 구단 약관이 스크래핑·크롤링을 금지해 홈페이지를 읽지 않음 |
 
 기사 주소를 넣으면 그 기사 한 번만 읽습니다. 첼시와 토트넘은 기사 주소도 받지 않으니 명단을 직접 복사해 붙여넣어 주세요.
 
 ## 자동 감시 시도 기록
-라인업이 올라오면 저절로 만들어 주는 자동 감시를 몇 가지 방법으로 시도했지만, 지금은 넣지 않았습니다.
-라인업 기사는 직접 넣어 주세요. 구단 공식 앱의 라인업 푸시 알림을 켜 두면 편합니다.
+모든 팀에 자동 감시를 붙이려고 몇 가지 방법을 시도했고, 약관과 홈페이지 구조상 문제없는 맨시티만 남겼습니다.
+다른 팀은 라인업 기사를 직접 넣어 주세요. 구단 공식 앱의 라인업 푸시 알림을 켜 두면 편합니다.
 
 | 방법 | 결과 |
 |---|---|
-| 구단 홈페이지 기사 목록을 1분마다 확인 | 리버풀·맨시티로 만들어 봤으나 뺌. 리버풀·첼시·토트넘은 이용약관이 자동·반복 수집을 금지하고, 아스널은 목록이 자바스크립트로 그려지며, 맨유는 기사 주소가 매번 다름 |
+| 구단 홈페이지 기사 목록을 1분마다 확인 | 맨시티만 사용. 리버풀·첼시·토트넘은 이용약관이 자동·반복 수집을 금지하고, 아스널은 목록이 자바스크립트로 그려지며, 맨유는 기사 주소가 매번 다름 |
 | 구단 SNS(X, 인스타그램) 확인 | 검토만 함. X는 읽기 API가 유료이고, 둘 다 플랫폼 약관이 무단 자동 수집을 금지하며, 라인업이 대부분 이미지라 글자 인식이 필요함 |
 | 축구 데이터 API(API-Football) | 약관 검토까지 함. 자동 접근은 허용하지만 데이터 게시 권리는 사용자 책임이고, 무료 플랜의 데이터 범위(이번 시즌 포함 여부)는 확인 못 함. 라인업이 킥오프 20~40분 전에 들어와 구단 발표보다 늦음 |
 
@@ -118,9 +121,9 @@
 - 구단 이름, 선수 이름, 대회 이름과 관련 상표는 각 권리자의 것입니다.
 - 구단 엠블럼과 유니폼 무늬는 쓰지 않습니다. 그래픽에는 구단 이름 글자와 단색만 씁니다.
 - 명단은 구단 홈페이지에 공개된 기사에서 읽으며, 기사 본문을 저장하거나 다시 배포하지 않습니다.
-- 자동 감시는 없습니다. 사용자가 넣은 기사 주소 하나만 그때 한 번 읽습니다.
-- 각 구단 이용약관을 확인해, 자동 수집을 금지한 구단(첼시, 토트넘)의 홈페이지는 읽지 않습니다.
-- robots.txt에서 막지 않은 페이지만 읽습니다.
+- 각 구단 이용약관을 확인해, 자동 수집을 금지한 구단(첼시, 토트넘)의 홈페이지는 읽지 않고,
+  자동 추출을 금지한 리버풀은 자동 감시 없이 사용자가 넣은 기사 주소만 그때 한 번 읽습니다.
+- 자동 감시는 약관이 막지 않은 구단(맨시티)만 하며, robots.txt에서 막지 않은 페이지만 30초 이상 간격으로 읽습니다.
 - 상업적으로 쓰지 않습니다.
 
 구단이나 권리자에게 피해를 주거나 시비가 생길 수 있는 부분이 있다면 의도한 것이 아닙니다.
@@ -133,10 +136,11 @@ Liverpool, Arsenal, Manchester City, Manchester United, Chelsea, Tottenham Hotsp
 or any other club or organisation.
 Club names, player names, competition names and related trademarks belong to their respective owners.
 No club crests or kit designs are used. Line-ups are read from articles publicly posted on club websites;
-article content is not stored or redistributed. There is no automatic monitoring: only an article URL
-entered by the user is read, once. Websites whose terms forbid automated collection (Chelsea, Tottenham Hotspur)
-are not accessed at all, and line-ups for those clubs are pasted in by hand.
-Only pages not disallowed by robots.txt are read.
+article content is not stored or redistributed. Websites whose terms forbid automated collection
+(Chelsea, Tottenham Hotspur) are not accessed at all, and line-ups for those clubs are pasted in by hand.
+For Liverpool there is no automatic monitoring; only an article URL entered by the user is read, once.
+Automatic monitoring is used only for clubs whose terms do not forbid it (currently Manchester City),
+reading only pages not disallowed by robots.txt, at most once every 30 seconds.
 
 Any infringement or harm to a club or rights holder is unintentional.
 If you have any concern, please contact **myungyun02@naver.com** and it will be corrected or removed promptly.

@@ -3,7 +3,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import lineup as L
 
-A = lambda **k: argparse.Namespace(**{**dict(team="liverpool", formation="4-2-3-1", opponent=None, comp=None, info=None), **k})
+A = lambda **k: argparse.Namespace(**{**dict(team="liverpool", formation="4-2-3-1", opponent=None, comp=None, info=None, kickoff=None, every=0), **k})
+LIST0 = '<a href="/news/team-news-confirmed-liverpool-line-up-v-fc-porto">x</a><a href="/news/team-news-confirmed-liverpool-line-up-for-subways-players-cup-tie-at-burnley">y</a>'
+NEW = "team-news-confirmed-liverpool-line-up-v-afc-bournemouth"
 ART = """<html><head><title>Team news: Confirmed Liverpool line-up v AFC Bournemouth - Liverpool FC</title><script>Liverpool: bad</script></head>
 <body><h1>Team news: Confirmed Liverpool line-up v AFC Bournemouth</h1><p>Changes for the Carabao Cup tie &amp; more.</p>
 <p><strong>Liverpool:</strong> Mamardashvili, Gomez, Mac Allister, Tsimikas, Munoz, Barcola, Frimpong, Araujo, Nyoni, McConnell, Ngumoha.</p>
@@ -16,6 +18,24 @@ def test_article(tmp_path, monkeypatch):
     assert (d["상대"], d["대회"], len(d["교체"])) == ("본머스", "카라바오컵", 9)
     assert [[p["name"] for p in r] for r in d["선발"]] == [["Barcola"], ["Ngumoha", "McConnell", "Muñoz"],
         ["Mac Allister", "Nyoni"], ["Tsimikas", "Gomez", "Araujo", "Frimpong"], ["Mamardashvili"]]
+
+def lfc_watch_on(monkeypatch):
+    # 리버풀 자동 감시는 약관 때문에 꺼 둠. 감시 로직(맨시티도 씀)은 리버풀 가짜 목록으로 시험
+    monkeypatch.setitem(L.CLUBS["liverpool"], "lists", ["/news/tag/team-news", "/news"])
+
+def test_watch(monkeypatch):
+    lfc_watch_on(monkeypatch)
+    n = {"i": 0}
+    def get(u):
+        if "/tag/" in u:
+            n["i"] += 1
+            return LIST0 + (f'<a href="/news/{NEW}">z</a>' if n["i"] >= 3 else "")
+        return ""
+    got = []
+    monkeypatch.setattr(L, "get", get)
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(L, "from_url", lambda u, a: got.append(u) or "ok")
+    assert L.watch(A()) == "ok" and got == [L.CLUBS["liverpool"]["site"] + "/news/" + NEW]
 
 def test_unknown_and_bad():
     assert L.find_player("New Guy", L.load_squad())["no"] is None
@@ -35,6 +55,23 @@ def test_formation_guess():
     f, rows, _ = L.guess(P("Alisson", "Van Dijk", "Leoni", "Endo", "Mac Allister", "Gravenberch",
                            "Isak", "Ekitike", "Gakpo", "Chiesa", "Barcola"), "4-2-3-1")
     assert not {p["name"] for p in rows[-2]} & {"Isak", "Ekitike", "Gakpo", "Chiesa", "Barcola"}
+
+def test_watch_list_fails_first(monkeypatch):
+    lfc_watch_on(monkeypatch)
+    # 첫 확인에서 team-news 목록만 실패 -> 다음 확인에서 옛 기사(포르투전)를 새 기사로 착각하면 안 됨
+    n = {"i": 0}
+    def get(u):
+        if "/tag/" in u:
+            n["i"] += 1
+            if n["i"] == 1:
+                raise OSError("down")
+            return LIST0 + (f'<a href="/news/{NEW}">z</a>' if n["i"] >= 3 else "")
+        return ""
+    got = []
+    monkeypatch.setattr(L, "get", get)
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(L, "from_url", lambda u, a: got.append(u) or "ok")
+    assert L.watch(A()) == "ok" and got == [L.CLUBS["liverpool"]["site"] + "/news/" + NEW]
 
 ARS = """<html><head><title>Team news: Saliba returns - Arsenal.com</title></head><body><nav>Premier League Champions League</nav>
 <p>Kick-off is at 3pm in the Premier League.</p><h2>LINE-UPS</h2>
@@ -66,6 +103,24 @@ def test_url_picks_team(tmp_path, monkeypatch):
             L.from_url(bad, A()); assert False, bad
         except ValueError: pass
 
+def test_watch_now_skips_wait(monkeypatch):
+    lfc_watch_on(monkeypatch)
+    # 화면에서 시작(now=True)하면 킥오프가 한참 남아도 90분 전까지 기다리지 않고 바로 확인
+    from datetime import datetime, timedelta
+    n, slept = {"i": 0}, []
+    def get(u):
+        if "/tag/" in u:
+            n["i"] += 1
+            return LIST0 + (f'<a href="/news/{NEW}">z</a>' if n["i"] >= 2 else "")
+        return ""
+    monkeypatch.setattr(L, "get", get)
+    monkeypatch.setattr(L.time, "sleep", slept.append)
+    monkeypatch.setattr(L, "from_url", lambda u, a: "ok")
+    ko = (datetime.now(L.KST) + timedelta(hours=10)).strftime("%Y-%m-%d %H:%M")
+    a = A(kickoff=ko, every=60)
+    a.now = True
+    assert L.watch(a) == "ok" and max(slept) == 60
+
 CITY = """<html><body><p>City make eight changes for Carabao Cup quarter-final with Bradford</p>
 <p>CITY XI: Rulli, Nunes, Dias (C), Reis, O’Reilly, Lewis, Bouaddi, Semenyo, Cherki, Allan, Foden</p>
 <p>Subs: Bettinelli, Guéhi, Ndiaye, Aït-Nouri, Khusanov, McAidoo, F. Samba, Oliver</p>
@@ -79,6 +134,7 @@ MUFC = ('<html><head><title>Pochettino names United team to face Palace | Manche
         '{\\"nodeType\\":\\"paragraph\\",\\"content\\":[{\\"value\\":\\"Substitutes: \\"},{\\"value\\":\\"Heaton, Yoro, Martínez, Mainoo, Ugarte, Amad, Cunha, Sesko, Lacey.\\"}]},'
         '{\\"nodeType\\":\\"paragraph\\",\\"content\\":[{\\"value\\":\\"Crystal Palace: \\"},{\\"value\\":\\"A, B, C, D, E, F, G, H, I, J, K.\\"}]}"])</script></body></html>')
 
+
 def test_mancity(tmp_path, monkeypatch):
     import json
     monkeypatch.setattr(L, "OUT", tmp_path)
@@ -89,6 +145,7 @@ def test_mancity(tmp_path, monkeypatch):
     assert [p["name"] for p in d["선발"][-1]] == ["Rulli"]
     html = L.page(d)
     assert "<h1>MAN CITY</h1>" in html and "#6CABDD" in html and 'stroke="#1C2C5B"' in html
+
 
 def test_manutd_url(tmp_path, monkeypatch):
     import json
@@ -101,12 +158,15 @@ def test_manutd_url(tmp_path, monkeypatch):
     names = {p["name"]: p["no"] for r in d["선발"] for p in r}
     assert names["Fernandes"] == 8 and names["Santos"] == 17 and None not in names.values() and len(d["교체"]) == 9
 
+
 def test_terms_block_chelsea_spurs(monkeypatch):
-    # 첼시·토트넘은 약관상 홈페이지를 읽지 않음: 주소 거부, 붙여넣기는 됨
+    # 첼시·토트넘은 약관상 홈페이지를 읽지 않음: 주소 거부, 감시 안내만, 붙여넣기는 됨
     monkeypatch.setattr(L, "get", lambda u: (_ for _ in ()).throw(AssertionError("읽으면 안 됨")))
     for u in ("https://www.chelseafc.com/en/news/article/x", "https://www.tottenhamhotspur.com/news/x"):
         try:
             L.from_url(u, A()); assert False, u
         except ValueError: pass
+    assert L.watch(A(team="chelsea")) is None and L.watch(A(team="tottenham")) is None
+    assert L.watch(A()) is None  # 리버풀도 감시 끔(약관)
     xi, subs = L.parse_names("Chelsea: Martínez, James, Fofana, Colwill, Hato, Caicedo, Lavia, Palmer, Neto, Estêvão, João Pedro\nSubs: Penders, Gusto", "Chelsea")
     assert len(xi) == 11 and subs == ["Penders", "Gusto"]

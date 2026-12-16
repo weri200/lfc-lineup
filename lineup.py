@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""구단 공식 라인업 기사·명단 -> 라인업 그래픽(PNG). 자동 감시는 없음(사용자가 기사 주소나 명단을 넣음)
+"""리버풀 공식 라인업 기사 -> 라인업 그래픽(PNG)
 
+  python lineup.py watch [--kickoff "2026-12-20 01:30"]   새 라인업 기사를 기다렸다가 생성
   python lineup.py url <기사 주소>                         기사 하나로 바로 생성
   python lineup.py text <명단.txt>                         붙여넣은 명단으로 생성
   python lineup.py render <output/....json>                자리·이름을 고친 뒤 다시 생성
 """
-import argparse, html, json, os, re, sys, unicodedata
-from datetime import datetime
+import argparse, html, json, os, re, sys, time, unicodedata
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
@@ -18,29 +19,35 @@ KST = ZoneInfo("Asia/Seoul")
 CLUBS = {
     "liverpool": {
         "name": "LIVERPOOL", "label": "Liverpool", "site": "https://www.liverpoolfc.com", "squad": "squad.json",
+        # 자동 감시 끔(2026-12-17 사용자 결정): 이용약관이 대량·자동·체계적 추출을 금지. 다시 켜려면 ["/news/tag/team-news", "/news"]
+        "lists": [],
+        # 1군 기사만: "...line-up-v-상대". 유스(for ... cup), 여자팀 기사는 걸리지 않음
+        "slug": r"/news/((?:team-news-)?confirmed-liverpool-line(?:-up)?-v-[a-z0-9-]+)",
         # bg 배경, accent 골키퍼 번호, bench 교체 명단 띠, sub 교체 선수 이름
         "bg": "#BE0F2B", "accent": "#FFD54A", "bench": "#22060B", "sub": "#F3DDE0"},
-    # 아스널: 요청이 몰리면 503으로 막힘. 기사 하나 읽는 정도는 괜찮음(2026-12-17 조사)
+    # 아스널: 기사 목록이 자바스크립트로 그려지고 요청이 몰리면 503으로 막혀 자동 감시는 없음(2026-12-17 조사)
     "arsenal": {
         "name": "ARSENAL", "label": "Arsenal", "site": "https://www.arsenal.com", "squad": "squad_arsenal.json",
+        "lists": [], "slug": None,
         # 아스널 상징색: 빨강·흰색에 남색(#063672)과 금색. 금색은 빨강 위에서 읽히도록 밝게
         "bg": "#DB0007", "accent": "#F2D27A", "bench": "#063672", "sub": "#D5DEEF"},
-    # 맨시티: 본문 "CITY XI: ..." 형식, 상대는 "BRADFORD CITY XI: ..."(2026-12-17 조사)
+    # 맨시티: "CITY XI: ..." 형식. 뉴스 사이트맵(캐시 2분)으로 감시. 실전 미확인(2026-12-17 조사)
     "mancity": {
         "name": "MAN CITY", "label": "City XI", "site": "https://www.mancity.com", "squad": "squad_mancity.json",
+        "lists": ["/newssitemap.xml"], "slug": r"/news/(mens/team-news-manchester-city-[a-z0-9-]+)",
         # 하늘색 배경은 흰 글자가 잘 안 보여 글자·선(fg)을 남색으로
         "bg": "#6CABDD", "fg": "#1C2C5B", "accent": "#FFFFFF", "bench": "#1C2C5B", "sub": "#D7E8F6"},
-    # 맨유: 본문은 페이지 안 JSON에만 있음("United: GK; 수비; ...")
+    # 맨유: 기사 주소가 매번 달라 자동 감시 없음. 본문은 페이지 안 JSON에만 있음("United: GK; 수비; ...")
     "manutd": {
         "name": "MAN UTD", "label": "United", "site": "https://www.manutd.com", "squad": "squad_manutd.json",
-        "richtext": True,
+        "lists": [], "slug": None, "richtext": True,
         "bg": "#DA291C", "accent": "#FBE122", "bench": "#141414", "sub": "#E6E6E6"},
     # 첼시·토트넘: 이용약관이 자동 수단의 스크래핑·데이터 수집을 금지(2026-12-17 확인). 홈페이지를 읽지 않고 붙여넣기만
     "chelsea": {
-        "name": "CHELSEA", "label": "Chelsea", "site": None, "squad": "squad_chelsea.json",
+        "name": "CHELSEA", "label": "Chelsea", "site": None, "squad": "squad_chelsea.json", "lists": [], "slug": None,
         "bg": "#034694", "accent": "#E8B84A", "bench": "#021F45", "sub": "#D0DDEF"},
     "tottenham": {
-        "name": "TOTTENHAM", "label": "Tottenham", "site": None, "squad": "squad_tottenham.json",
+        "name": "TOTTENHAM", "label": "Tottenham", "site": None, "squad": "squad_tottenham.json", "lists": [], "slug": None,
         # 흰 홈 유니폼 상징: 흰 배경에 남색 글자·선
         "bg": "#FFFFFF", "fg": "#132257", "accent": "#4A82D6", "bench": "#132257", "sub": "#D3D9EA"},
 }
@@ -348,17 +355,93 @@ def finish(path):
     return png
 
 
+def scan(club):
+    """목록 페이지별 1군 라인업 기사 주소(최신순). 읽지 못한 목록은 빠짐"""
+    got = {}
+    for u in (club["site"] + p for p in club["lists"]):
+        try:
+            got[u] = list(dict.fromkeys(re.findall(club["slug"], get(u))))
+        except Exception as ex:
+            code = getattr(getattr(ex, "response", None), "status_code", "")
+            print(f"[주의] 목록을 읽지 못함 ({type(ex).__name__} {code}): {u}")
+    return got
+
+
+def watch(args):
+    club = CLUBS[args.team]
+    if not club["site"]:
+        print(f"[안내] {club['name']}은(는) 구단 이용약관이 자동 수집을 금지해서 홈페이지를 읽지 않습니다. 명단을 붙여넣어 주세요.")
+        return None
+    if not club["lists"]:
+        print(f"[안내] {club['name']}은(는) 자동 감시를 지원하지 않습니다. 기사 주소나 명단 붙여넣기로 만들어 주세요.")
+        return None
+    site = club["site"]
+    end = None
+    if args.kickoff:
+        ko = datetime.strptime(args.kickoff, "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+        end = ko
+        wait = (ko - timedelta(minutes=90) - datetime.now(KST)).total_seconds()
+        if wait > 0 and not getattr(args, "now", False):  # 화면(ui.py)은 시작을 누르면 바로 확인
+            print(f"킥오프 90분 전까지 기다립니다 ({wait / 3600:.1f}시간). 창을 닫지 마세요.")
+            if nap(args, wait):
+                return None
+    end = end or datetime.now(KST) + timedelta(hours=4)
+    seen, based = set(), set()
+    while datetime.now(KST) < end:
+        for u, found in scan(club).items():
+            # 목록마다 처음 읽은 기사는 이미 있던 것으로 봄. 첫 확인에서 한 목록만 실패해도 옛 기사를 새 기사로 착각하지 않게
+            # shortcut: 한 목록이 계속 실패하다 새 기사가 올라온 뒤에야 처음 읽히면 그 기사를 놓침. 다른 목록(/news)이 잡아 주길 기대
+            if u not in based:
+                if not based and found:
+                    print("  이미 올라온 기사로 만들려면: python lineup.py url", site + "/news/" + found[0])
+                based.add(u)
+                seen |= set(found)
+                print(f"감시 시작({u}). 이미 있던 라인업 기사: {len(seen)}")
+                continue
+            for s in (s for s in found if s not in seen):
+                print("새 기사:", s)
+                try:
+                    return from_url(f"{site}/news/{s}", args)
+                except Exception as ex:  # 명단이 아직 비어 있으면 다음 차례에 다시 시도
+                    print("[재시도 예정]", ex)
+        if nap(args, args.every):
+            return None
+    print("시간 안에 새 라인업 기사를 찾지 못했습니다.")
+    return None
+
+
+def nap(args, secs):
+    """기다리기. ui.py가 args.stop(threading.Event)을 넣어 두면 중지 버튼으로 바로 깸. 중지면 True"""
+    stop = getattr(args, "stop", None)
+    if stop is None:
+        time.sleep(secs)
+        return False
+    if stop.wait(secs):
+        print("감시를 중지했습니다.")
+        return True
+    return False
+
+
 def args_for(argv=None):
     """명령줄 옵션 해석. ui.py도 같은 규칙을 쓰도록 분리"""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["url", "text", "render"])
-    ap.add_argument("target", help="기사 주소 / 명단 파일 / JSON 파일")
+    ap.add_argument("mode", choices=["watch", "url", "text", "render"])
+    ap.add_argument("target", nargs="?", help="기사 주소 / 명단 파일 / JSON 파일")
     ap.add_argument("--team", choices=list(CLUBS), default="liverpool", help="팀 (url은 주소로 자동)")
     ap.add_argument("--formation", choices=list(SLOTS), help="기본: 명단으로 추정")
     ap.add_argument("--opponent", help="상대 이름 (기본: 기사 제목에서)")
     ap.add_argument("--comp", help='대회 (예: "카라바오컵 8강 · 안필드")')
     ap.add_argument("--info", help='셋째 줄 (예: "12월 17일 05:00 (한국시간)")')
-    return ap.parse_args(argv)
+    ap.add_argument("--kickoff", help='한국시간 "YYYY-MM-DD HH:MM"')
+    ap.add_argument("--every", type=int, default=60, help="확인 간격(초), 최소 30")
+    a = ap.parse_args(argv)
+    a.every = max(a.every, 30)
+    if a.kickoff and not a.info:
+        ko = datetime.strptime(a.kickoff, "%Y-%m-%d %H:%M")
+        a.info = f"{ko.month}월 {ko.day}일 {ko:%H:%M} (한국시간)"
+    if a.mode != "watch" and not a.target:
+        ap.error("대상을 함께 적어 주세요.")
+    return a
 
 
 def main():
@@ -366,6 +449,8 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
     a = args_for()
     try:
+        if a.mode == "watch":
+            return 0 if watch(a) else 1
         if a.mode == "url":
             from_url(a.target, a)
         elif a.mode == "text":
